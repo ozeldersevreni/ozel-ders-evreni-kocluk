@@ -2028,7 +2028,7 @@ async function requestWeeklyAIJob(workerBase,accessToken,payload,setStatus){
  if(!enqueueRes.ok)throw new Error(enqueueOut.error||'Program oluşturma kuyruğuna ulaşılamadı.');
  const jobId=enqueueOut.job_id||enqueueOut.id;if(!jobId)throw new Error('Program işi oluşturulamadı.');
  const started=Date.now();
- while(Date.now()-started<90000){
+ while(Date.now()-started<300000){
   await new Promise(resolve=>setTimeout(resolve,5000));
   const response=await fetch(workerBase+'/job/'+encodeURIComponent(jobId),{headers:{'Authorization':'Bearer '+accessToken}});
   const out=await response.json().catch(()=>({}));
@@ -2036,9 +2036,9 @@ async function requestWeeklyAIJob(workerBase,accessToken,payload,setStatus){
   const job=out.job||out;
   if(job.status==='failed')throw new Error(job.error_message||'Program oluşturulamadı.');
   if(job.status==='completed')return job.result_data||{};
-  setStatus('<b>Durum:</b> Program sırada / hazırlanıyor…');
+  setStatus('<b>Durum:</b> Program sırada / hazırlanıyor… Aynı istek takip ediliyor ('+Math.floor((Date.now()-started)/1000)+' / 300 saniye).');
  }
- throw new Error('Program henüz tamamlanmadı. Mevcut program korundu; bu sonuç kontrol edilmeden kaydedilmedi.');
+ throw new Error('Program 5 dakika içinde tamamlanmadı. İşlem sunucuda devam ediyor olabilir. Mevcut program korundu; tamamlanmış sonuç alınmadan kaydedilmedi.');
 }
 async function prepareCompleteWeeklyAIProgram(workerBase,accessToken,payload,student,week,setStatus){
  const rules=weeklySubjectRules(student,payload.student.allowed_topics);
@@ -3993,4 +3993,20 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  window.printReport=function(){if(loading||!state||state.sid!==E('reportStudent')?.value)return alert('Önce öğrenci raporunun yüklenmesini bekleyin.');const w=window.open('','_blank');if(!w)return alert('PDF için tarayıcıda açılır pencerelere izin verin.');const content=E('reportContent').cloneNode(true);content.querySelectorAll('.topicReportFilters').forEach(el=>el.remove());w.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Öğrenci Gelişim Raporu</title><style>body{font-family:Arial,sans-serif;color:#16324f;margin:24px}h3,h4{break-after:avoid}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #dce5ef;padding:9px;font-size:12px}@page{size:A4;margin:14mm}'+css+'</style></head><body><h2>ÖZEL DERS EVRENİ</h2>'+content.innerHTML+'</body></html>');w.document.close();w.focus();w.setTimeout(()=>w.print(),300);};
 })();
 
+</script>
+
+<script id="aiFiveMinuteWait20261201">
+(function(){
+ const generate=window.generateAIPlan;
+ let busy=false;
+ window.generateAIPlan=async function(){
+  if(busy)return;
+  busy=true;
+  const button=document.querySelector('#aiPlanModal button[onclick="generateAIPlan()"]');
+  const oldText=button?.textContent,oldDisabled=button?.disabled;
+  if(button){button.disabled=true;button.textContent='Program hazırlanıyor…';}
+  try{return await generate.apply(this,arguments);}
+  finally{busy=false;if(button){button.disabled=oldDisabled;button.textContent=oldText;}}
+ };
+})();
 </script>
