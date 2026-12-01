@@ -2036,7 +2036,7 @@ async function requestWeeklyAIJob(workerBase,accessToken,payload,setStatus){
   const job=out.job||out;
   if(job.status==='failed')throw new Error(job.error_message||'Program oluşturulamadı.');
   if(job.status==='completed')return job.result_data||{};
-  setStatus('<b>Durum:</b> Program sırada / hazırlanıyor… Aynı istek takip ediliyor ('+Math.floor((Date.now()-started)/1000)+' / 300 saniye).');
+  setStatus('<b>Durum:</b> Program hazırlanıyor…');
  }
  throw new Error('Program 5 dakika içinde tamamlanmadı. İşlem sunucuda devam ediyor olabilir. Mevcut program korundu; tamamlanmış sonuç alınmadan kaydedilmedi.');
 }
