@@ -1903,7 +1903,7 @@ body.teacherPreviewMode #teacherPreviewBanner{display:flex;justify-content:space
   }catch(e){alert('Ders eklenemedi: '+(e.message||e))}finally{btn.disabled=false;btn.textContent='➕ Bu Güne Ekle'}
  };
  window.finishManualPlan=async function(){closeModal('manualPlanModal');if(typeof loadScheduleForStudent==='function')await loadScheduleForStudent()};
- function addChoice(){const content=document.getElementById('scheduleContent');if(!content||document.getElementById('manualPlanChoice'))return;const bar=document.createElement('div');bar.id='manualPlanChoice';bar.className='manualPlanChoice';bar.innerHTML='<b>Program Hazırlama:</b> <button class="primary" type="button" onclick="openDayLessonPlan()">📅 Gün ve Ders Seçerek Hazırla</button><span class="info">Günleri ve dersleri seçin; konular müfredat sırasından gelsin. Ayrıntılı ders ekleme bu ekranın içinde.</span>';content.insertAdjacentElement('beforebegin',bar)}
+ function addChoice(){const content=document.getElementById('scheduleContent');if(!content||document.getElementById('manualPlanChoice'))return;const bar=document.createElement('div');bar.id='manualPlanChoice';bar.className='manualPlanChoice';bar.innerHTML='<b>Program Hazırlama:</b> <button class="primary" type="button" onclick="openDayLessonPlan()">✍️ Program Hazırla</button><span class="info">Gün ve ders seçimi ile elle program hazırlama aynı ekranda. Her iki yöntemin mevcut işlevleri korunur.</span>';content.insertAdjacentElement('beforebegin',bar)}
  const oldLoad=window.loadScheduleForStudent;window.loadScheduleForStudent=async function(){const r=await oldLoad.apply(this,arguments);addChoice();return r};
  // Kesin EA koruması: AI çıktısında fen dersleri kaydedilmez.
  const oldValidate=window.validateAITasks;window.validateAITasks=function(raw,student,week,planId){let list=Array.isArray(raw)?raw:[];if(isEA(student))list=list.filter(t=>allowedSubject(student,t?.subject));return oldValidate(list,student,week,planId)};
@@ -4028,9 +4028,37 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  let sid='',owner='',topics=[],days=defaults(),ticket=0,busy=false,ready=false,active=0,mode='manual',history=null;
  const modal=E('aiPlanModal');if(!modal||!C)return;
  const root=document.createElement('section');root.id='dayPlanPicker';
- root.innerHTML='<h3 id="dayPlanHeading">Günlere göre ders seçimi</h3><p>Her gün çalışılacak derslere sırayla dokunun. Konular, öğrencinin bitirmediği sıradaki müfredat konusundan alınır. Çalışma saatlerini aşağıdan kontrol edin.</p><p><small>Seçimler bu tarayıcıda, hesabınıza ve öğrenciye özel hatırlanır. Başka cihazlara aktarılmaz.</small></p><p id="dayPlanHistoryInfo" role="status"></p><div id="dayPlanMode" role="group" aria-label="Program hazırlama yöntemi"><button type="button" data-mode="auto">Geçmişe göre otomatik</button><button type="button" data-mode="manual">Gün ve ders seçimi</button></div><div id="dayPlanTabs" role="group" aria-label="Hafta içi günleri"></div><div id="dayPlanDays"></div><div id="dayPlanDetailed"><div><b>Tek bir görevi ayrıntılı eklemek ister misiniz?</b><p>Dersin konusunu, saatini ve soru hedefini tek tek belirleyerek haftalık taslağa ekleyebilirsiniz.</p></div><button type="button" class="secondary" data-detail="open">Ayrıntılı ders ekle</button></div><h4>Haftalık önizleme</h4><div id="dayPlanPreview"></div><p id="dayPlanMessage" role="status" aria-live="polite"></p>';
+ root.innerHTML='<h3 id="dayPlanHeading">Günlere göre ders seçimi</h3><p>Her gün çalışılacak derslere sırayla dokunun. Konular, öğrencinin bitirmediği sıradaki müfredat konusundan alınır. Çalışma saatlerini aşağıdan kontrol edin.</p><p><small>Seçimler bu tarayıcıda, hesabınıza ve öğrenciye özel hatırlanır. Başka cihazlara aktarılmaz.</small></p><p id="dayPlanHistoryInfo" role="status"></p><div id="dayPlanTabs" role="group" aria-label="Hafta içi günleri"></div><div id="dayPlanDays"></div><h4>Haftalık önizleme</h4><div id="dayPlanPreview"></div><section id="dayPlanManualSection" hidden></section><p id="dayPlanMessage" role="status" aria-live="polite"></p>';
  modal.querySelector('.modalactions').before(root);
- const style=document.createElement('style');style.textContent='#aiPlanModal .modalbox{width:min(800px,96vw);max-height:92vh;overflow:auto}#aiPlanModal #aiPhoto,#aiPlanModal .field[hidden]{display:none!important}#dayPlanPicker p{line-height:1.5}#dayPlanTabs,.dayPlanSubjects{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#dayPlanTabs button,.dayPlanSubjects button{min-height:42px}.dayPlanTimes{display:flex;flex-wrap:wrap;gap:12px}.dayPlanTimes label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}.dayPlanTimes input,.dayPlanTimes select{width:100%;box-sizing:border-box}.dayPlanClock{display:flex;align-items:center;gap:6px}.dayPlanClock select{min-width:0;min-height:44px;flex:1}.dayPlanPanel[hidden]{display:none!important}.dayPlanPanel{border:1px solid #dce5ef;border-radius:12px;padding:14px}.dayPlanOrder{padding-left:24px}.dayPlanOrder li{margin:8px 0}.dayPlanOrder button{margin-left:5px;min-width:32px;padding:5px}#dayPlanPreview{overflow:auto}#dayPlanPreview table{display:table;width:100%;min-width:400px}#dayPlanMessage{color:#17436d}';style.textContent+='#dayPlanDetailed{display:flex;gap:16px;align-items:center;justify-content:space-between;border:1px solid #e1e8f0;border-radius:12px;padding:16px;margin:16px 0;background:#f8fafc}#dayPlanDetailed b{font-size:13px;color:#324e6b}#dayPlanDetailed p{font-size:12px;color:#60758c;margin:5px 0 0}#dayPlanDetailed button{white-space:nowrap;min-height:42px}@media(max-width:540px){#dayPlanDetailed{align-items:stretch;flex-direction:column}}#dayPlanMode{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}#dayPlanMode button{min-height:44px}#dayPlanTabs[hidden],#dayPlanDays[hidden],#dayPlanDetailed[hidden]{display:none!important}#dayPlanHistoryInfo{background:#f0f6ff;border:1px solid #dbe8fb;border-radius:12px;padding:13px 15px;color:#24466d;font-size:14px}#dayPlanPicker .dayPlanPanel{background:#fbfcfe;padding:20px}#dayPlanPicker .dayPlanPanel h4{margin:0 0 16px;color:#183b60}#dayPlanPicker .dayPlanOrder{padding:0;list-style:none;counter-reset:lessons}#dayPlanPicker .dayPlanOrder li{counter-increment:lessons;display:flex;align-items:center;gap:8px;background:white;border:1px solid #e2e9f2;border-radius:10px;padding:10px 12px}#dayPlanPicker .dayPlanOrder li:before{content:counter(lessons);display:inline-grid;place-items:center;background:#eef4fc;color:#2464a7;width:26px;height:26px;border-radius:7px;font-size:12px;font-weight:700;flex-shrink:0}#dayPlanPicker .dayPlanTimes{padding-top:16px;margin-top:16px;border-top:1px solid #e0e8f1}#dayPlanPicker .dayPlanTimes label{font-size:13px;font-weight:600;color:#40556f}#dayPlanPicker .dayPlanSubjects button{font-size:13px;box-shadow:none;border:1px solid transparent}#dayPlanPicker .dayPlanSubjects button[aria-pressed=true]{border-color:#1c5dbd}#dayPlanPreview{border:1px solid #e2e9f2;border-radius:12px;background:white}#dayPlanPreview>table{border-collapse:collapse;margin:0}#dayPlanPreview th{background:#f3f6fa;color:#4b627a;font-size:12px;padding:13px 16px;text-align:left}#dayPlanPreview td{padding:13px 16px;border-bottom:1px solid #edf1f6;font-size:13px;line-height:1.6}#dayPlanPreview tbody tr:last-child td{border-bottom:0}#dayPlanPicker #dayPlanMessage:empty{display:none}#aiPlanModal .modalactions{position:sticky;bottom:-1px;background:white;padding-top:14px;border-top:1px solid #e3eaf2;z-index:2}@media(max-width:540px){#dayPlanMode button{width:100%}#dayPlanTabs button{flex:1 0 28%;font-size:12px;padding:9px 5px}#dayPlanPicker .dayPlanPanel{padding:14px}.dayPlanTimes label{flex:1 0 100%}}';document.head.appendChild(style);
+ // Relocate the existing manual form itself, retaining its element IDs and handlers.
+ const legacyModal=E('manualPlanModal'),legacyBox=legacyModal?.querySelector('.modalbox');
+ const manualSection=E('dayPlanManualSection'),legacyOpen=window.openManualPlan;
+ let manualQueue=Promise.resolve(),manualContext=null;
+ if(legacyBox){
+  while(legacyBox.firstChild)manualSection.appendChild(legacyBox.firstChild);
+  const heading=manualSection.querySelector('h2');if(heading)heading.textContent='Elle program hazırlama';
+  legacyModal.style.display='none';
+ }
+ const oldClose=window.closeModal;
+ if(legacyBox)window.closeModal=function(id){if(id==='manualPlanModal'){legacyModal.classList.remove('show');return oldClose.call(this,'aiPlanModal');}return oldClose.apply(this,arguments);};
+ async function loadManualForm(studentId,week,revision){
+  if(!legacyBox||typeof legacyOpen!=='function')return false;
+  const load=manualQueue.catch(()=>{}).then(async()=>{
+   if(revision!==ticket)return false;
+   try{return await legacyOpen.call(window,{studentId,week});}
+   finally{legacyModal.classList.remove('show');}
+  });manualQueue=load;return load;
+ }
+ const singleSave=window.saveManualPlanTask;
+ if(typeof singleSave==='function')window.saveManualPlanTask=async function(){
+  if(busy||!ready||mode!=='manual'||sid!==E('aiStudent').value||owner!==String(currentProfile?.id||''))return;
+  if(!manualContext||manualContext.sid!==sid||manualContext.week!==selectedWeek())return message('Elle hazırlama bilgileri güncel değil; pencereyi yeniden açın.');
+  busy=true;const button=modal.querySelector('button[onclick="generateAIPlan()"]'),oldDisabled=button.disabled,oldStudentDisabled=E('aiStudent').disabled;
+  button.disabled=true;E('aiStudent').disabled=true;
+  try{return await singleSave.apply(this,arguments);}
+  finally{busy=false;button.disabled=oldDisabled;E('aiStudent').disabled=oldStudentDisabled;}
+ };
+ const style=document.createElement('style');style.textContent='#aiPlanModal .modalbox{width:min(1050px,96vw);max-height:92vh;overflow:auto}#aiPlanModal #aiPhoto,#aiPlanModal .field[hidden]{display:none!important}#dayPlanPicker p{line-height:1.5}#dayPlanTabs,.dayPlanSubjects{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#dayPlanTabs button,.dayPlanSubjects button{min-height:42px}.dayPlanTimes{display:flex;flex-wrap:wrap;gap:12px}.dayPlanTimes label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}.dayPlanTimes input,.dayPlanTimes select{width:100%;box-sizing:border-box}.dayPlanClock{display:flex;align-items:center;gap:6px}.dayPlanClock select{min-width:0;min-height:44px;flex:1}.dayPlanPanel[hidden]{display:none!important}.dayPlanPanel{border:1px solid #dce5ef;border-radius:12px;padding:14px}.dayPlanOrder{padding-left:24px}.dayPlanOrder li{margin:8px 0}.dayPlanOrder button{margin-left:5px;min-width:32px;padding:5px}#dayPlanPreview{overflow:auto}#dayPlanPreview table{display:table;width:100%;min-width:400px}#dayPlanMessage{color:#17436d}';style.textContent+='#dayPlanDetailed{display:flex;gap:16px;align-items:center;justify-content:space-between;border:1px solid #e1e8f0;border-radius:12px;padding:16px;margin:16px 0;background:#f8fafc}#dayPlanDetailed b{font-size:13px;color:#324e6b}#dayPlanDetailed p{font-size:12px;color:#60758c;margin:5px 0 0}#dayPlanDetailed button{white-space:nowrap;min-height:42px}@media(max-width:540px){#dayPlanDetailed{align-items:stretch;flex-direction:column}}#dayPlanMode{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}#dayPlanMode button{min-height:44px}#dayPlanTabs[hidden],#dayPlanDays[hidden],#dayPlanManualSection[hidden]{display:none!important}#dayPlanHistoryInfo{background:#f0f6ff;border:1px solid #dbe8fb;border-radius:12px;padding:13px 15px;color:#24466d;font-size:14px}#dayPlanPicker .dayPlanPanel{background:#fbfcfe;padding:20px}#dayPlanPicker .dayPlanPanel h4{margin:0 0 16px;color:#183b60}#dayPlanPicker .dayPlanOrder{padding:0;list-style:none;counter-reset:lessons}#dayPlanPicker .dayPlanOrder li{counter-increment:lessons;display:flex;align-items:center;gap:8px;background:white;border:1px solid #e2e9f2;border-radius:10px;padding:10px 12px}#dayPlanPicker .dayPlanOrder li:before{content:counter(lessons);display:inline-grid;place-items:center;background:#eef4fc;color:#2464a7;width:26px;height:26px;border-radius:7px;font-size:12px;font-weight:700;flex-shrink:0}#dayPlanPicker .dayPlanTimes{padding-top:16px;margin-top:16px;border-top:1px solid #e0e8f1}#dayPlanPicker .dayPlanTimes label{font-size:13px;font-weight:600;color:#40556f}#dayPlanPicker .dayPlanSubjects button{font-size:13px;box-shadow:none;border:1px solid transparent}#dayPlanPicker .dayPlanSubjects button[aria-pressed=true]{border-color:#1c5dbd}#dayPlanPreview{border:1px solid #e2e9f2;border-radius:12px;background:white}#dayPlanPreview>table{border-collapse:collapse;margin:0}#dayPlanPreview th{background:#f3f6fa;color:#4b627a;font-size:12px;padding:13px 16px;text-align:left}#dayPlanPreview td{padding:13px 16px;border-bottom:1px solid #edf1f6;font-size:13px;line-height:1.6}#dayPlanPreview tbody tr:last-child td{border-bottom:0}#dayPlanPicker #dayPlanMessage:empty{display:none}#aiPlanModal .modalactions{position:sticky;bottom:-1px;background:white;padding-top:14px;border-top:1px solid #e3eaf2;z-index:2}@media(max-width:540px){#dayPlanMode button{width:100%}#dayPlanTabs button{flex:1 0 28%;font-size:12px;padding:9px 5px}#dayPlanPicker .dayPlanPanel{padding:14px}.dayPlanTimes label{flex:1 0 100%}}';style.textContent+='#dayPlanManualSection{border-top:2px solid #e2eaf4;margin-top:26px;padding-top:22px}#dayPlanManualSection>h2{font-size:20px;color:#183b60;margin:0 0 16px}#dayPlanManualSection .modalactions{position:static;z-index:auto}';document.head.appendChild(style);
  E('aiPhoto').closest('.field').hidden=true;
  const instruction=E('aiInstruction');instruction.closest('.field').querySelector('label').textContent='Koç notu (görev açıklamalarına eklenir)';instruction.placeholder='Örn. Çözemediğin soruları sonraki görüşmeye getir.';
  function message(t){E('dayPlanMessage').textContent=t;}
@@ -4086,7 +4114,7 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  }
  function render(){
   E('dayPlanHeading').textContent=mode==='auto'?'Geçmiş programa göre otomatik hazırlama':'Günlere göre ders seçimi';
-  E('dayPlanTabs').hidden=E('dayPlanDays').hidden=E('dayPlanDetailed').hidden=mode==='auto';
+  E('dayPlanTabs').hidden=E('dayPlanDays').hidden=manualSection.hidden=mode==='auto';
   root.querySelectorAll('[data-mode]').forEach(b=>{const selected=b.dataset.mode===mode;b.className=selected?'primary':'secondary';b.setAttribute('aria-pressed',String(selected));b.disabled=b.dataset.mode==='auto'&&!history;});
   const skipped=history?[...new Set(history.rows.filter(t=>!topics.some(k=>C.course(k.subject)===C.course(t.subject))).map(t=>t.subject))]:[];
   E('dayPlanHistoryInfo').textContent=mode==='auto'?'Kaynak: '+trDateFinal(history.week)+' haftası. Günler, saatler ve soru hedefleri korunur; konular güncel bitmemiş müfredat sırasından seçilir.'+(skipped.length?' Uygun bitmemiş konusu kalmayan dersler aktarılmadı: '+skipped.join(', ')+'.':''):'Dersleri ve saatleri siz seçin. Konular güncel müfredat sırasından alınır.';
@@ -4095,14 +4123,6 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  }
  root.addEventListener('click',async e=>{
   if(busy||!ready)return;const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-detail')){
-   if(!canManagePlans()||sid!==E('aiStudent').value||owner!==String(currentProfile?.id||''))return message('Öğrenci seçimini yeniden kontrol edin.');
-   const studentId=sid,week=selectedWeek();busy=true;b.disabled=true;
-   try{remember();const opened=await window.openManualPlan({studentId,week});if(opened===true)closeModal('aiPlanModal');}
-   catch(error){message('Ayrıntılı ders ekranı açılamadı: '+(error.message||error));}
-   finally{busy=false;b.disabled=false;}
-   return;
-  }
   if(b.hasAttribute('data-mode')){if(b.dataset.mode==='auto'&&!history)return;mode=b.dataset.mode;render();message('');return;}
   if(b.hasAttribute('data-day')){active=Number(b.dataset.day);render();return;}
   const d=days[Number(b.dataset.index)];if(!d)return;
@@ -4125,7 +4145,7 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  root.addEventListener('change',updateTime);
  async function initialize(preferred='manual'){
   if(busy)return;const id=E('aiStudent').value;if(!id)return;
-  const revision=++ticket;sid=id;owner=String(currentProfile?.id||'');ready=false;topics=[];days=loadPreferences(id);active=0;history=null;mode='manual';const week=selectedWeek();
+  const revision=++ticket;sid=id;owner=String(currentProfile?.id||'');ready=false;topics=[];days=loadPreferences(id);active=0;history=null;mode='manual';manualSection.hidden=true;manualContext=null;const week=selectedWeek();
   E('dayPlanDays').textContent='Öğrencinin dersleri yükleniyor…';E('dayPlanTabs').replaceChildren();E('dayPlanPreview').replaceChildren();message('');
   if(E('aiStatus'))E('aiStatus').textContent='Hedef hafta: '+trDateFinal(selectedWeek())+' • Mevcut programlar korunur. Fotoğraf gerekmez.';
   try{
@@ -4138,6 +4158,11 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
    try{history=await readHistory(id,week);}catch(e){historyError='Geçmiş program okunamadı: '+(e.message||e);}
    if(revision!==ticket||E('aiStudent').value!==id||String(currentProfile?.id||'')!==owner||selectedWeek()!==week)return;
    mode=preferred==='auto'&&history?'auto':'manual';
+   if(mode==='manual'){
+    E('aiStudent').disabled=true;
+    try{const loaded=await loadManualForm(id,week,revision);if(loaded===true&&revision===ticket)manualContext={sid:id,week};}finally{if(revision===ticket)E('aiStudent').disabled=false;}
+    if(revision!==ticket||E('aiStudent').value!==id||String(currentProfile?.id||'')!==owner||selectedWeek()!==week)return;
+   }
    ready=true;render();
    if(historyError)message(historyError+' Gün ve ders seçimiyle devam edebilirsiniz.');
    else if(preferred==='auto'&&!history)message('Daha önce yayınlanmış uygun program bulunamadı. İlk programı gün ve ders seçerek hazırlayın.');
@@ -4148,6 +4173,7 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  // Both entry points remain intact; wait for their existing student/week setup to finish.
  const scheduleLauncher=window.openAIForSchedule;
  window.openDayLessonPlan=async function(){const r=await scheduleLauncher.apply(this,arguments);if(modal.classList.contains('show'))await initialize('manual');return r;};
+ if(legacyBox)window.openManualPlan=function(){return window.openDayLessonPlan.apply(this,arguments);};
  for(const name of ['openAIPlan','openAIForSchedule']){const original=window[name];if(typeof original==='function')window[name]=async function(){const r=await original.apply(this,arguments);if(modal.classList.contains('show'))await initialize(name==='openAIForSchedule'?'auto':'manual');return r;};}
  async function requireEmptyWeek(id,week){
   const [p,t]=await Promise.all([
@@ -4160,14 +4186,14 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
  }
  window.generateAIPlan=async function(){
   if(busy)return;
-  const button=modal.querySelector('button[onclick="generateAIPlan()"]');let saved=false;
+  const button=modal.querySelector('button[onclick="generateAIPlan()"]');let saved=false,disabledFields=[];
   const id=E('aiStudent').value,account=String(currentProfile?.id||''),week=selectedWeek();
   function assertSelection(){if(E('aiStudent').value!==id||String(currentProfile?.id||'')!==account||selectedWeek()!==week)throw new Error('Öğrenci, hesap veya hafta değişti. Yeniden açıp kontrol edin.');}
   try{
    if(!canManagePlans()||!ready||id!==sid||owner!==account)throw new Error('Öğrenci derslerinin yüklenmesini bekleyin veya ekranı yeniden açın.');
    const config=JSON.parse(JSON.stringify(days)),note=instruction.value,method=mode,source=history?JSON.parse(JSON.stringify(history)):null;
    const expected=method==='auto'?buildHistoryTasks(source,topics,week,note):buildTasks(config,topics,week,note);busy=true;button.disabled=true;button.textContent='Taslak hazırlanıyor…';
-   root.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);E('aiStudent').disabled=true;instruction.disabled=true;
+   disabledFields=Array.from(root.querySelectorAll('button,input,select'),el=>[el,el.disabled]);disabledFields.forEach(([el])=>el.disabled=true);E('aiStudent').disabled=true;instruction.disabled=true;
    await requireEmptyWeek(id,week);assertSelection();
    const result=await sb.from('students').select('*').eq('id',id).single();if(result.error)throw result.error;
    const st=result.data;if(!st||st.id!==id)throw new Error('Öğrenci doğrulanamadı.');
@@ -4182,7 +4208,7 @@ body.teacherPreviewMode button[onclick="openApplications()"]{display:none!import
    try{await refreshPlanCount();await loadScheduleForStudent();}catch(_){alert('Taslak kaydedildi. Listeyi görmek için haftalık programı yeniden açın.');return;}
    alert(st.full_name+' için '+trDateFinal(week)+' haftası taslak olarak hazırlandı. Kontrol edip Yayınla butonuna basın.');
   }catch(e){message((saved?'Taslak kaydedildi; ekran yenilenemedi: ':'Program hazırlanamadı: ')+(e.message||e));}
-  finally{busy=false;button.disabled=false;button.textContent='Programı Hazırla';root.querySelectorAll('button,input,select').forEach(el=>el.disabled=false);E('aiStudent').disabled=false;instruction.disabled=false;}
+  finally{busy=false;button.disabled=false;button.textContent='Programı Hazırla';disabledFields.forEach(([el,wasDisabled])=>el.disabled=wasDisabled);E('aiStudent').disabled=false;instruction.disabled=false;}
  };
  // Expose the pure builder for offline regression checks; it has no database access.
  window.ODEVDayPlan={buildTasks,buildHistoryTasks};
